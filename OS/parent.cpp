@@ -1,7 +1,17 @@
 #include "common.h"
 #include <signal.h>
 
-int main() {
+int main(int argc, char *argv[]) {
+    int input = -1;
+    if (argc > 1) {
+        input = open(argv[1], O_RDONLY);
+        if (input < 0) {
+            sendAll(2, string("Input file not found: ") + argv[1] + "\n");
+            return error("input");
+        }
+    } else if (isatty(0)) {
+        sendAll(1, "Enter output file name, then words (empty line or Ctrl+D to finish)\n");
+    }
     int file = openOutput();
     if (file < 0) return error("output");
     int data[2], reply[2];
@@ -25,9 +35,18 @@ int main() {
     close(file);
     close(data[0]);
     close(reply[1]);
+    if (input >= 0) {
+        if (dup2(input, 0) < 0) return error("dup2");
+        close(input);
+    }
     string line;
     int state;
     while ((state = readLine(line)) > 0) {
+        if (line.empty()) {
+            if (input >= 0) continue;
+            state = 0;
+            break;
+        }
         line += '\n';
         if (!sendAll(data[1], line)) {
             error("pipe");
